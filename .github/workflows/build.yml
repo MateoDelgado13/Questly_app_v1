@@ -38,7 +38,7 @@ jobs:
           android {
             namespace 'com.questly.app'
             compileSdk 34
-            defaultConfig { applicationId 'com.questly.app'; minSdk 26; targetSdk 34; versionCode 13; versionName '3.1' }
+            defaultConfig { applicationId 'com.questly.app'; minSdk 26; targetSdk 34; versionCode 14; versionName '3.2' }
             signingConfigs { debug { storeFile rootProject.file('questly.keystore'); storePassword 'android'; keyAlias 'androiddebugkey'; keyPassword 'android' } }
             compileOptions { encoding 'UTF-8' }
           }
@@ -112,6 +112,11 @@ jobs:
             static final String[] CODES = {"es", "en", "pt", "fr", "de", "it"};
             static final String[] NAMES = {"Español", "English", "Português", "Français", "Deutsch", "Italiano"};
             static final String[] ROWS = {
+              "No se repite|Does not repeat|Não repetir|Ne pas répéter|Keine Wiederholung|Non si ripete",
+              "Cada día|Every day|Todo dia|Chaque jour|Jeden Tag|Ogni giorno",
+              "Cada semana|Every week|Toda semana|Chaque semaine|Jede Woche|Ogni settimana",
+              "Cada mes|Every month|Todo mês|Chaque mois|Jeden Monat|Ogni mese",
+              "Añade un recordatorio para repetirla|Add a reminder to repeat it|Adicione um lembrete para repetir|Ajoutez un rappel pour la répéter|Zum Wiederholen Erinnerung hinzufügen|Aggiungi un promemoria per ripeterla",
               "Hoy|Today|Hoje|Aujourd’hui|Heute|Oggi",
               "Próximas|Upcoming|Próximas|À venir|Demnächst|In arrivo",
               "Todas|All|Todas|Toutes|Alle|Tutte",
@@ -186,9 +191,35 @@ jobs:
               JSONArray a = load(c);
               JSONObject t = find(a, id);
               if (t == null) return;
-              try { t.put("done", done); } catch (JSONException e) {}
+              try {
+                if (done && !t.optBoolean("done") && t.optInt("rep") > 0 && t.optLong("time") > 0) {
+                  JSONObject next = new JSONObject(t.toString());
+                  long time = following(t);
+                  next.put("id", newId(c)).put("time", time).put("base", time).put("done", false).put("sent", false);
+                  a.put(next);
+                  t.put("rep", 0);
+                }
+                t.put("done", done);
+              } catch (JSONException e) {}
               if (done) cancel(c, id);
               save(c, a);
+            }
+            static int newId(Context c) {
+              int id = c.getSharedPreferences("q", 0).getInt("next", 1);
+              c.getSharedPreferences("q", 0).edit().putInt("next", id + 1).commit();
+              return id;
+            }
+            static long following(JSONObject t) {
+              java.util.Calendar d = java.util.Calendar.getInstance();
+              d.setTimeInMillis(t.optLong("base", t.optLong("time")));
+              int r = t.optInt("rep");
+              do {
+                if (r == 3) {
+                  d.add(java.util.Calendar.MONTH, 1);
+                  d.set(java.util.Calendar.DATE, Math.min(t.optInt("dom", 1), d.getActualMaximum(java.util.Calendar.DATE)));
+                } else d.add(java.util.Calendar.DATE, r == 2 ? 7 : 1);
+              } while (d.getTimeInMillis() <= System.currentTimeMillis());
+              return d.getTimeInMillis();
             }
             static void remove(Context c, int id) {
               JSONArray a = load(c);
@@ -279,7 +310,8 @@ jobs:
 
           public class MainActivity extends Activity {
             static final String[] TABS = {"Hoy", "Próximas", "Todas", "Completadas"};
-            static final String[] PRIOS = {"Sin prioridad", "Baja", "Media", "Alta"};
+            static final String[] REPS = {"No se repite", "Cada día", "Cada semana", "Cada mes"};
+              static final String[] PRIOS = {"Sin prioridad", "Baja", "Media", "Alta"};
             int tab = 0, bg, card, ink, soft;
             final int brand = Color.rgb(79, 70, 229);
             String query = "";
@@ -515,7 +547,7 @@ jobs:
                 note.setPadding(0, dp(6), 0, 0);
                 info.addView(note);
               }
-              if (t.optLong("time") > 0) info.addView(text("⏰ " + when(t.optLong("time")), 13, brand, false), margins(-2, -2, 0, 8, 0, 0));
+              if (t.optLong("time") > 0) info.addView(text("⏰ " + when(t.optLong("time")) + (t.optInt("rep") > 0 ? " · " + L.t(this, REPS[t.optInt("rep")]) : ""), 13, brand, false), margins(-2, -2, 0, 8, 0, 0));
               row.addView(info, new LinearLayout.LayoutParams(0, -2, 1));
               row.setOnClickListener(v -> edit(t));
               ImageView pencil = new ImageView(this);
@@ -556,6 +588,9 @@ jobs:
               Spinner prio = new Spinner(this);
               prio.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, Arrays.stream(PRIOS).map(x -> L.t(this, x)).toArray(String[]::new)));
               prio.setSelection(src.optInt("prio"));
+              Spinner repeat = new Spinner(this);
+              repeat.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, Arrays.stream(REPS).map(x -> L.t(this, x)).toArray(String[]::new)));
+              repeat.setSelection(src.optInt("rep"));
               Button date = new Button(this);
               date.setText(time[0] > 0 ? when(time[0]) : L.t(this, "Añadir recordatorio"));
               date.setOnClickListener(v -> {
@@ -569,7 +604,7 @@ jobs:
                   c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH)).show();
               });
               date.setOnLongClickListener(v -> { time[0] = 0; date.setText(L.t(this, "Añadir recordatorio")); return true; });
-              for (View field : new View[]{title, note, prio, date}) box.addView(field, margins(-1, -2, 0, 14, 0, 0));
+              for (View field : new View[]{title, note, prio, date, repeat}) box.addView(field, margins(-1, -2, 0, 14, 0, 0));
               box.addView(text(L.t(this, "Mantén pulsado el recordatorio para quitarlo"), 12, soft, false));
               Button save = new Button(this);
               save.setText(L.t(this, "Guardar tarea"));
@@ -593,18 +628,25 @@ jobs:
                   Toast.makeText(this, L.t(this, "Esa hora ya pasó"), Toast.LENGTH_SHORT).show();
                   return;
                 }
+                if (repeat.getSelectedItemPosition() > 0 && time[0] == 0) {
+                  Toast.makeText(this, L.t(this, "Añade un recordatorio para repetirla"), Toast.LENGTH_LONG).show();
+                  return;
+                }
                 JSONArray a = Reminder.load(this);
                 try {
                   JSONObject t = old == null ? null : Reminder.find(a, old.optInt("id"));
                   if (t == null) {
-                    SharedPreferences p = getSharedPreferences("q", 0);
-                    int id = p.getInt("next", 1);
-                    p.edit().putInt("next", id + 1).commit();
-                    t = new JSONObject().put("id", id);
+                    t = new JSONObject().put("id", Reminder.newId(this));
                     a.put(t);
                   }
                   t.put("title", name).put("note", note.getText().toString().trim());
                   t.put("prio", prio.getSelectedItemPosition()).put("time", time[0]);
+                  t.put("rep", repeat.getSelectedItemPosition());
+                  if (changed || !t.has("base")) {
+                    Calendar k = Calendar.getInstance();
+                    k.setTimeInMillis(time[0]);
+                    t.put("base", time[0]).put("dom", k.get(Calendar.DAY_OF_MONTH));
+                  }
                   if (changed) { t.put("sent", false); Reminder.cancel(this, t.optInt("id")); }
                 } catch (JSONException e) {}
                 Reminder.save(this, a);
