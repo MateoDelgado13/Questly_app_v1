@@ -38,7 +38,7 @@ jobs:
           android {
             namespace 'com.questly.app'
             compileSdk 34
-            defaultConfig { applicationId 'com.questly.app'; minSdk 26; targetSdk 34; versionCode 5; versionName '2.3' }
+            defaultConfig { applicationId 'com.questly.app'; minSdk 26; targetSdk 34; versionCode 6; versionName '2.4' }
             signingConfigs { debug { storeFile rootProject.file('questly.keystore'); storePassword 'android'; keyAlias 'androiddebugkey'; keyPassword 'android' } }
             compileOptions { encoding 'UTF-8' }
           }
@@ -52,6 +52,16 @@ jobs:
           cat > app/src/main/res/drawable/bell.xml <<'EOF'
           <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
             <path android:fillColor="#FFFFFF" android:pathData="M10,17l-5,-5 1.5,-1.5 3.5,3.5 7.5,-7.5 1.5,1.5z"/>
+          </vector>
+          EOF
+          cat > app/src/main/res/drawable/ic_edit.xml <<'EOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="20dp" android:height="20dp" android:viewportWidth="24" android:viewportHeight="24">
+            <path android:fillColor="#FFFFFF" android:pathData="M3,17.25V21h3.75L17.81,9.94l-3.75,-3.75L3,17.25zM20.71,7.04c0.39,-0.39 0.39,-1.02 0,-1.41l-2.34,-2.34c-0.39,-0.39 -1.02,-0.39 -1.41,0l-1.83,1.83 3.75,3.75 1.83,-1.83z"/>
+          </vector>
+          EOF
+          cat > app/src/main/res/drawable/ic_delete.xml <<'EOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="20dp" android:height="20dp" android:viewportWidth="24" android:viewportHeight="24">
+            <path android:fillColor="#FFFFFF" android:pathData="M6,19c0,1.1 0.9,2 2,2h8c1.1,0 2,-0.9 2,-2V7H6v12zM19,4h-3.5l-1,-1h-5l-1,1H5v2h14V4z"/>
           </vector>
           EOF
           cat > app/src/main/AndroidManifest.xml <<'EOF'
@@ -392,14 +402,18 @@ jobs:
               if (t.optLong("time") > 0) info.addView(text("⏰ " + when(t.optLong("time")), 12, late ? prioColor(3) : brand, false));
               row.addView(info, new LinearLayout.LayoutParams(0, -2, 1));
               row.setOnClickListener(v -> edit(t));
-              TextView pencil = text("✎", 22, brand, false);
-              pencil.setGravity(Gravity.CENTER);
+              ImageView pencil = new ImageView(this);
+              pencil.setImageResource(R.drawable.ic_edit);
+              pencil.setColorFilter(brand);
+              pencil.setScaleType(ImageView.ScaleType.CENTER);
               pencil.setBackground(shape(bg, 12));
               pencil.setContentDescription("Editar tarea");
               pencil.setOnClickListener(v -> edit(t));
               row.addView(pencil, margins(dp(1) * 44, dp(1) * 44, 10, 0, 0, 0));
-              TextView trash = text("🗑", 18, prioColor(3), false);
-              trash.setGravity(Gravity.CENTER);
+              ImageView trash = new ImageView(this);
+              trash.setImageResource(R.drawable.ic_delete);
+              trash.setColorFilter(prioColor(3));
+              trash.setScaleType(ImageView.ScaleType.CENTER);
               trash.setBackground(shape(bg, 12));
               trash.setContentDescription("Eliminar tarea");
               trash.setOnClickListener(v -> new AlertDialog.Builder(this).setMessage("¿Eliminar esta tarea?")
