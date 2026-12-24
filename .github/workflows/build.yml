@@ -1,0 +1,305 @@
+name: Compilar Questly
+on: [push, workflow_dispatch]
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Crear proyecto
+        run: |
+          mkdir -p app/src/main/java/com/questly/app app/src/main/res/drawable
+          cat > settings.gradle <<'EOF'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          rootProject.name = 'Questly'
+          include ':app'
+          EOF
+          cat > app/build.gradle <<'EOF'
+          plugins { id 'com.android.application' version '8.5.2' }
+          android {
+            namespace 'com.questly.app'
+            compileSdk 34
+            defaultConfig { applicationId 'com.questly.app'; minSdk 26; targetSdk 34; versionCode 1; versionName '1.0' }
+            compileOptions { encoding 'UTF-8' }
+          }
+          EOF
+          cat > app/src/main/res/drawable/icon.xml <<'EOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="48dp" android:height="48dp" android:viewportWidth="24" android:viewportHeight="24">
+            <path android:fillColor="#4338CA" android:pathData="M0,0h24v24h-24z"/>
+            <path android:fillColor="#FFFFFF" android:pathData="M10,17l-5,-5 1.5,-1.5 3.5,3.5 7.5,-7.5 1.5,1.5z"/>
+          </vector>
+          EOF
+          cat > app/src/main/res/drawable/bell.xml <<'EOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+            <path android:fillColor="#FFFFFF" android:pathData="M10,17l-5,-5 1.5,-1.5 3.5,3.5 7.5,-7.5 1.5,1.5z"/>
+          </vector>
+          EOF
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+            <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+            <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
+            <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32"/>
+            <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+            <application android:label="Questly" android:icon="@drawable/icon" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+              <activity android:name=".MainActivity" android:exported="true">
+                <intent-filter>
+                  <action android:name="android.intent.action.MAIN"/>
+                  <category android:name="android.intent.category.LAUNCHER"/>
+                </intent-filter>
+              </activity>
+              <receiver android:name=".Reminder" android:exported="false">
+                <intent-filter>
+                  <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                  <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+                  <action android:name="android.intent.action.TIME_SET"/>
+                  <action android:name="android.intent.action.TIMEZONE_CHANGED"/>
+                </intent-filter>
+              </receiver>
+            </application>
+          </manifest>
+          EOF
+          cat > app/src/main/java/com/questly/app/Reminder.java <<'EOF'
+          package com.questly.app;
+          import android.app.*;
+          import android.content.*;
+          import org.json.*;
+          import java.util.Calendar;
+
+          public class Reminder extends BroadcastReceiver {
+            static JSONArray load(Context c) {
+              try { return new JSONArray(c.getSharedPreferences("q", 0).getString("tasks", "[]")); }
+              catch (JSONException e) { return new JSONArray(); }
+            }
+            static void save(Context c, JSONArray a) {
+              c.getSharedPreferences("q", 0).edit().putString("tasks", a.toString()).commit();
+              sync(c);
+            }
+            static PendingIntent alarm(Context c, int id) {
+              Intent i = new Intent(c, Reminder.class).setAction("task").putExtra("id", id);
+              return PendingIntent.getBroadcast(c, id, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+            }
+            static PendingIntent open(Context c) {
+              return PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
+            }
+            static void cancel(Context c, int id) {
+              c.getSystemService(AlarmManager.class).cancel(alarm(c, id));
+              c.getSystemService(NotificationManager.class).cancel(id);
+            }
+            static void sync(Context c) {
+              AlarmManager am = c.getSystemService(AlarmManager.class);
+              JSONArray a = load(c);
+              for (int i = 0; i < a.length(); i++) {
+                JSONObject t = a.optJSONObject(i);
+                int id = t.optInt("id");
+                am.cancel(alarm(c, id));
+                if (!t.optBoolean("done") && !t.optBoolean("sent") && t.optLong("time") > 0) {
+                  try { am.setAlarmClock(new AlarmManager.AlarmClockInfo(t.optLong("time"), open(c)), alarm(c, id)); }
+                  catch (SecurityException e) { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, t.optLong("time"), alarm(c, id)); }
+                }
+              }
+              // Resumen diario a las 9:00 (hora del teléfono)
+              Calendar d = Calendar.getInstance();
+              d.set(Calendar.HOUR_OF_DAY, 9); d.set(Calendar.MINUTE, 0); d.set(Calendar.SECOND, 0);
+              if (d.getTimeInMillis() <= System.currentTimeMillis()) d.add(Calendar.DATE, 1);
+              PendingIntent p = PendingIntent.getBroadcast(c, 0, new Intent(c, Reminder.class).setAction("daily"), PendingIntent.FLAG_IMMUTABLE);
+              am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, d.getTimeInMillis(), p);
+            }
+            static void show(Context c, int id, String title, String text) {
+              NotificationManager n = c.getSystemService(NotificationManager.class);
+              n.createNotificationChannel(new NotificationChannel("q", "Recordatorios", NotificationManager.IMPORTANCE_HIGH));
+              n.notify(id, new Notification.Builder(c, "q").setSmallIcon(R.drawable.bell).setContentTitle(title)
+                .setContentText(text).setContentIntent(open(c)).setAutoCancel(true).build());
+            }
+            @Override public void onReceive(Context c, Intent in) {
+              String act = String.valueOf(in.getAction());
+              JSONArray a = load(c);
+              int pending = 0;
+              for (int i = 0; i < a.length(); i++) {
+                JSONObject t = a.optJSONObject(i);
+                if (!t.optBoolean("done")) pending++;
+                if (act.equals("task") && t.optInt("id") == in.getIntExtra("id", -1) && !t.optBoolean("done")) {
+                  show(c, t.optInt("id"), "Es hora de hacerlo", t.optString("title"));
+                  try { t.put("sent", true); } catch (JSONException e) {}
+                }
+              }
+              if (act.equals("daily") && pending > 0) show(c, 0, "Questly", "Tareas pendientes: " + pending);
+              save(c, a);
+            }
+          }
+          EOF
+          cat > app/src/main/java/com/questly/app/MainActivity.java <<'EOF'
+          package com.questly.app;
+          import android.app.*;
+          import android.content.*;
+          import android.graphics.*;
+          import android.os.*;
+          import android.text.format.DateFormat;
+          import android.view.*;
+          import android.widget.*;
+          import org.json.*;
+          import java.util.*;
+
+          public class MainActivity extends Activity {
+            LinearLayout list;
+            TextView count;
+
+            int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density); }
+            String fmt(long t) { return DateFormat.format("dd/MM/yyyy HH:mm", t).toString(); }
+
+            @Override public void onCreate(Bundle b) {
+              super.onCreate(b);
+              LinearLayout root = new LinearLayout(this);
+              root.setOrientation(LinearLayout.VERTICAL);
+              root.setBackgroundColor(Color.rgb(245, 245, 252));
+              TextView head = new TextView(this);
+              head.setText("Questly");
+              head.setTextSize(32);
+              head.setTypeface(null, Typeface.BOLD);
+              head.setTextColor(Color.rgb(67, 56, 202));
+              head.setPadding(dp(20), dp(20), dp(20), 0);
+              count = new TextView(this);
+              count.setPadding(dp(20), 0, dp(20), dp(12));
+              list = new LinearLayout(this);
+              list.setOrientation(LinearLayout.VERTICAL);
+              ScrollView scroll = new ScrollView(this);
+              scroll.addView(list);
+              Button add = new Button(this);
+              add.setText("Nueva tarea");
+              add.setOnClickListener(v -> edit(-1));
+              root.addView(head);
+              root.addView(count);
+              root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+              root.addView(add);
+              setContentView(root);
+              if (Build.VERSION.SDK_INT >= 33) requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1);
+            }
+
+            @Override public void onResume() {
+              super.onResume();
+              Reminder.sync(this);
+              draw();
+            }
+
+            void draw() {
+              list.removeAllViews();
+              JSONArray a = Reminder.load(this);
+              int pending = 0;
+              for (int i = 0; i < a.length(); i++) {
+                final int pos = i;
+                JSONObject t = a.optJSONObject(i);
+                boolean done = t.optBoolean("done");
+                if (!done) pending++;
+                LinearLayout row = new LinearLayout(this);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                row.setPadding(dp(12), dp(8), dp(12), dp(8));
+                CheckBox check = new CheckBox(this);
+                check.setChecked(done);
+                check.setOnClickListener(v -> {
+                  try { t.put("done", check.isChecked()); } catch (JSONException e) {}
+                  if (check.isChecked()) Reminder.cancel(this, t.optInt("id"));
+                  Reminder.save(this, a);
+                  draw();
+                });
+                TextView text = new TextView(this);
+                long time = t.optLong("time");
+                text.setText(t.optString("title") + (time > 0 ? "\n" + fmt(time) : ""));
+                text.setTextSize(17);
+                text.setTextColor(done ? Color.GRAY : Color.rgb(30, 27, 50));
+                if (done) text.setPaintFlags(text.getPaintFlags() | Paint.STRIKE_THRU_TEXT_FLAG);
+                text.setOnClickListener(v -> edit(pos));
+                Button del = new Button(this);
+                del.setText("Eliminar");
+                del.setOnClickListener(v -> new AlertDialog.Builder(this)
+                  .setMessage("¿Eliminar esta tarea?")
+                  .setNegativeButton("Cancelar", null)
+                  .setPositiveButton("Eliminar", (d, w) -> {
+                    JSONArray now = Reminder.load(this);
+                    Reminder.cancel(this, t.optInt("id"));
+                    now.remove(pos);
+                    Reminder.save(this, now);
+                    draw();
+                  }).show());
+                row.addView(check);
+                row.addView(text, new LinearLayout.LayoutParams(0, -2, 1));
+                row.addView(del);
+                list.addView(row);
+              }
+              count.setText(a.length() == 0 ? "Aún no hay tareas. Añade la primera." : "Pendientes: " + pending);
+            }
+
+            void edit(int pos) {
+              JSONObject old = pos < 0 ? new JSONObject() : Reminder.load(this).optJSONObject(pos);
+              final long[] time = { old.optLong("time") };
+              LinearLayout box = new LinearLayout(this);
+              box.setOrientation(LinearLayout.VERTICAL);
+              box.setPadding(dp(20), dp(8), dp(20), 0);
+              EditText title = new EditText(this);
+              title.setHint("¿Qué tienes que hacer?");
+              title.setText(old.optString("title"));
+              Button when = new Button(this);
+              when.setText(time[0] > 0 ? fmt(time[0]) : "Poner fecha y hora");
+              when.setOnClickListener(v -> {
+                Calendar c = Calendar.getInstance();
+                if (time[0] > 0) c.setTimeInMillis(time[0]);
+                new DatePickerDialog(this, (dv, y, m, day) ->
+                  new TimePickerDialog(this, (tv, h, min) -> {
+                    c.set(y, m, day, h, min, 0);
+                    c.set(Calendar.MILLISECOND, 0);
+                    time[0] = c.getTimeInMillis();
+                    when.setText(fmt(time[0]));
+                  }, c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), true).show(),
+                  c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH)).show();
+              });
+              Button clear = new Button(this);
+              clear.setText("Quitar hora");
+              clear.setOnClickListener(v -> { time[0] = 0; when.setText("Poner fecha y hora"); });
+              box.addView(title);
+              box.addView(when);
+              box.addView(clear);
+              AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(pos < 0 ? "Nueva tarea" : "Editar tarea")
+                .setView(box)
+                .setNegativeButton("Cancelar", null)
+                .setPositiveButton("Guardar", null)
+                .show();
+              dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+                String name = title.getText().toString().trim();
+                boolean changed = time[0] != old.optLong("time");
+                if (name.isEmpty()) { title.setError("Escribe un nombre"); return; }
+                if (changed && time[0] > 0 && time[0] <= System.currentTimeMillis()) {
+                  Toast.makeText(this, "Esa hora ya pasó", Toast.LENGTH_SHORT).show();
+                  return;
+                }
+                JSONArray a = Reminder.load(this);
+                try {
+                  JSONObject t = pos < 0 ? new JSONObject() : a.getJSONObject(pos);
+                  if (pos < 0) {
+                    SharedPreferences p = getSharedPreferences("q", 0);
+                    int id = p.getInt("next", 1);
+                    p.edit().putInt("next", id + 1).commit();
+                    t.put("id", id);
+                    a.put(t);
+                  }
+                  t.put("title", name);
+                  t.put("time", time[0]);
+                  if (changed) { t.put("sent", false); Reminder.cancel(this, t.optInt("id")); }
+                } catch (JSONException e) {}
+                Reminder.save(this, a);
+                dialog.dismiss();
+                draw();
+              });
+            }
+          }
+          EOF
+      - name: Compilar APK
+        run: gradle assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Questly-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
