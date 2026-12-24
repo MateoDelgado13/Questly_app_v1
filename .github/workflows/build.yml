@@ -38,7 +38,7 @@ jobs:
           android {
             namespace 'com.questly.app'
             compileSdk 34
-            defaultConfig { applicationId 'com.questly.app'; minSdk 26; targetSdk 34; versionCode 8; versionName '2.6' }
+            defaultConfig { applicationId 'com.questly.app'; minSdk 26; targetSdk 34; versionCode 9; versionName '2.7' }
             signingConfigs { debug { storeFile rootProject.file('questly.keystore'); storePassword 'android'; keyAlias 'androiddebugkey'; keyPassword 'android' } }
             compileOptions { encoding 'UTF-8' }
           }
@@ -87,6 +87,62 @@ jobs:
               </receiver>
             </application>
           </manifest>
+          EOF
+          cat > app/src/main/java/com/questly/app/L.java <<'EOF'
+          package com.questly.app;
+          import android.content.Context;
+          import java.util.Locale;
+
+          class L {
+            static final String[] CODES = {"es", "en", "pt", "fr", "de", "it"};
+            static final String[] NAMES = {"Español", "English", "Português", "Français", "Deutsch", "Italiano"};
+            static final String[] ROWS = {
+              "Hoy|Today|Hoje|Aujourd’hui|Heute|Oggi",
+              "Próximas|Upcoming|Próximas|À venir|Demnächst|In arrivo",
+              "Todas|All|Todas|Toutes|Alle|Tutte",
+              "Hechas|Done|Feitas|Faites|Erledigt|Fatte",
+              "Sin prioridad|No priority|Sem prioridade|Sans priorité|Keine Priorität|Nessuna priorità",
+              "Baja|Low|Baixa|Basse|Niedrig|Bassa",
+              "Media|Medium|Média|Moyenne|Mittel|Media",
+              "Alta|High|Alta|Haute|Hoch|Alta",
+              "Mañana|Tomorrow|Amanhã|Demain|Morgen|Domani",
+              "Sin fecha|No date|Sem data|Sans date|Ohne Datum|Senza data",
+              "Completadas|Completed|Concluídas|Terminées|Abgeschlossen|Completate",
+              "Empieza añadiendo tu primera tarea|Start by adding your first task|Comece adicionando sua primeira tarefa|Ajoutez votre première tâche|Füge deine erste Aufgabe hinzu|Aggiungi la tua prima attività",
+              "%d de %d tareas completadas|%d of %d tasks completed|%d de %d tarefas concluídas|%d tâches terminées sur %d|%d von %d Aufgaben erledigt|%d di %d attività completate",
+              "Buscar tareas|Search tasks|Buscar tarefas|Rechercher des tâches|Aufgaben suchen|Cerca attività",
+              "Nueva tarea|New task|Nova tarefa|Nouvelle tâche|Neue Aufgabe|Nuova attività",
+              "Editar tarea|Edit task|Editar tarefa|Modifier la tâche|Aufgabe bearbeiten|Modifica attività",
+              "Eliminar tarea|Delete task|Excluir tarefa|Supprimer la tâche|Aufgabe löschen|Elimina attività",
+              "¿Eliminar esta tarea?|Delete this task?|Excluir esta tarefa?|Supprimer cette tâche ?|Diese Aufgabe löschen?|Eliminare questa attività?",
+              "Cancelar|Cancel|Cancelar|Annuler|Abbrechen|Annulla",
+              "Eliminar|Delete|Excluir|Supprimer|Löschen|Elimina",
+              "Todo en orden\nNo hay tareas en esta vista|All clear\nNo tasks in this view|Tudo em ordem\nNenhuma tarefa aqui|Tout est en ordre\nAucune tâche ici|Alles erledigt\nKeine Aufgaben hier|Tutto a posto\nNessuna attività qui",
+              "No hay resultados|No results|Sem resultados|Aucun résultat|Keine Ergebnisse|Nessun risultato",
+              "Completar|Complete|Concluir|Terminer|Erledigen|Completa",
+              "Marcar pendiente|Mark as pending|Marcar pendente|Marquer à faire|Als offen markieren|Segna da fare",
+              "¿Qué tienes que hacer?|What do you need to do?|O que você precisa fazer?|Qu’avez-vous à faire ?|Was musst du tun?|Cosa devi fare?",
+              "Notas (opcional)|Notes (optional)|Notas (opcional)|Notes (facultatif)|Notizen (optional)|Note (facoltative)",
+              "Añadir recordatorio|Add reminder|Adicionar lembrete|Ajouter un rappel|Erinnerung hinzufügen|Aggiungi promemoria",
+              "Mantén pulsado el recordatorio para quitarlo|Long press the reminder to remove it|Segure o lembrete para removê-lo|Appui long sur le rappel pour le retirer|Zum Entfernen Erinnerung gedrückt halten|Tieni premuto il promemoria per rimuoverlo",
+              "Guardar tarea|Save task|Salvar tarefa|Enregistrer la tâche|Aufgabe speichern|Salva attività",
+              "Escribe un nombre|Enter a name|Digite um nome|Saisissez un nom|Gib einen Namen ein|Inserisci un nome",
+              "Esa hora ya pasó|That time has passed|Esse horário já passou|Cette heure est passée|Diese Zeit ist vorbei|Quell’ora è già passata",
+              "Recordatorios|Reminders|Lembretes|Rappels|Erinnerungen|Promemoria",
+              "Es hora de hacerlo|Time to do it|Hora de fazer|C’est le moment|Zeit dafür|È ora di farlo",
+              "Tareas pendientes: |Pending tasks: |Tarefas pendentes: |Tâches à faire : |Offene Aufgaben: |Attività da fare: ",
+              "Posponer 10 min|Snooze 10 min|Adiar 10 min|Reporter de 10 min|10 Min. später|Rimanda 10 min",
+            };
+            static int get(Context c) { return c.getSharedPreferences("q", 0).getInt("lang", 0); }
+            static Locale locale(Context c) { return new Locale(CODES[get(c)]); }
+            static String t(Context c, String es) {
+              for (String r : ROWS) {
+                String[] p = r.split("\\|");
+                if (p[0].equals(es)) return p[get(c)];
+              }
+              return es;
+            }
+          }
           EOF
           cat > app/src/main/java/com/questly/app/Reminder.java <<'EOF'
           package com.questly.app;
@@ -159,10 +215,10 @@ jobs:
             }
             static void show(Context c, int id, String title, String text) {
               NotificationManager n = c.getSystemService(NotificationManager.class);
-              n.createNotificationChannel(new NotificationChannel("q", "Recordatorios", NotificationManager.IMPORTANCE_HIGH));
+              n.createNotificationChannel(new NotificationChannel("q", L.t(c, "Recordatorios"), NotificationManager.IMPORTANCE_HIGH));
               Notification.Builder b = new Notification.Builder(c, "q").setSmallIcon(R.drawable.bell).setContentTitle(title)
                 .setContentText(text).setContentIntent(open(c)).setColor(0xFF4F46E5).setAutoCancel(true);
-              if (id > 0) b.addAction(button(c, id, "complete", "Completar")).addAction(button(c, id, "snooze", "Posponer 10 min"));
+              if (id > 0) b.addAction(button(c, id, "complete", L.t(c, "Completar"))).addAction(button(c, id, "snooze", L.t(c, "Posponer 10 min")));
               n.notify(id, b.build());
             }
             @Override public void onReceive(Context c, Intent in) {
@@ -183,11 +239,11 @@ jobs:
                 JSONObject t = a.optJSONObject(i);
                 if (!t.optBoolean("done")) pending++;
                 if (act.equals("task") && t.optInt("id") == in.getIntExtra("id", -1) && !t.optBoolean("done")) {
-                  show(c, t.optInt("id"), "Es hora de hacerlo", t.optString("title"));
+                  show(c, t.optInt("id"), L.t(c, "Es hora de hacerlo"), t.optString("title"));
                   try { t.put("sent", true); } catch (JSONException e) {}
                 }
               }
-              if (act.equals("daily") && pending > 0) show(c, 0, "Questly", "Tareas pendientes: " + pending);
+              if (act.equals("daily") && pending > 0) show(c, 0, "Questly", L.t(c, "Tareas pendientes: ") + pending);
               save(c, a);
             }
           }
@@ -249,9 +305,17 @@ jobs:
             }
             String when(long t) {
               String h = DateFormat.format("HH:mm", t).toString();
-              if (android.text.format.DateUtils.isToday(t)) return "Hoy, " + h;
-              if (android.text.format.DateUtils.isToday(t - 86400000L)) return "Mañana, " + h;
+              if (android.text.format.DateUtils.isToday(t)) return L.t(this, L.t(this, "Hoy")) + ", " + h;
+              if (android.text.format.DateUtils.isToday(t - 86400000L)) return L.t(this, L.t(this, "Mañana")) + ", " + h;
               return DateFormat.format("d MMM, HH:mm", t).toString();
+            }
+
+            @Override protected void attachBaseContext(Context base) {
+              Locale l = L.locale(base);
+              Locale.setDefault(l);
+              Configuration conf = new Configuration(base.getResources().getConfiguration());
+              conf.setLocale(l);
+              super.attachBaseContext(base.createConfigurationContext(conf));
             }
 
             @Override public void onCreate(Bundle b) {
@@ -277,8 +341,18 @@ jobs:
               head.addView(logo, margins(dp(1) * 52, dp(1) * 52, 0, 0, 12, 0));
               LinearLayout names = column();
               names.addView(text("Questly", 30, ink, true));
-              names.addView(text(new java.text.SimpleDateFormat("EEEE, d 'de' MMMM", new Locale("es")).format(new Date()), 13, soft, false), margins(-1, -2, 0, 0, 0, 0));
-              head.addView(names);
+              names.addView(text(new java.text.SimpleDateFormat(DateFormat.getBestDateTimePattern(L.locale(this), "EEEEdMMMM"), L.locale(this)).format(new Date()), 13, soft, false), margins(-1, -2, 0, 0, 0, 0));
+              head.addView(names, new LinearLayout.LayoutParams(0, -2, 1));
+              TextView lang = text(L.CODES[L.get(this)].toUpperCase() + " ▾", 14, brand, true);
+              lang.setPadding(dp(14), dp(10), dp(14), dp(10));
+              lang.setBackground(shape(card, 14));
+              lang.setOnClickListener(v -> new AlertDialog.Builder(this)
+                .setSingleChoiceItems(L.NAMES, L.get(this), (dlg, which) -> {
+                  getSharedPreferences("q", 0).edit().putInt("lang", which).commit();
+                  dlg.dismiss();
+                  recreate();
+                }).show());
+              head.addView(lang);
               root.addView(head, margins(-1, -2, 18, 20, 22, 14));
 
               LinearLayout hero = column();
@@ -293,7 +367,7 @@ jobs:
               root.addView(hero, margins(-1, -2, 16, 0, 16, 10));
 
               EditText search = new EditText(this);
-              search.setHint("Buscar tareas");
+              search.setHint(L.t(this, "Buscar tareas"));
               search.setSingleLine();
               search.setTextSize(15);
               search.setBackground(shape(card, 14));
@@ -320,7 +394,7 @@ jobs:
               add.setGravity(Gravity.CENTER);
               add.setBackground(shape(brand, 20));
               add.setElevation(dp(6));
-              add.setContentDescription("Nueva tarea");
+              add.setContentDescription(L.t(this, "Nueva tarea"));
               add.setOnClickListener(v -> edit(null));
               FrameLayout.LayoutParams fp = new FrameLayout.LayoutParams(dp(60), dp(60), Gravity.BOTTOM | Gravity.END);
               fp.setMargins(0, 0, dp(20), dp(24));
@@ -337,7 +411,7 @@ jobs:
               tabs.removeAllViews();
               for (int i = 0; i < TABS.length; i++) {
                 final int n = i;
-                TextView chip = text(TABS[i], 14, i == tab ? Color.WHITE : soft, true);
+                TextView chip = text(L.t(this, TABS[i]), 14, i == tab ? Color.WHITE : soft, true);
                 chip.setGravity(Gravity.CENTER);
                 chip.setPadding(0, dp(9), 0, dp(9));
                 chip.setBackground(shape(i == tab ? brand : bg, 20));
@@ -351,7 +425,7 @@ jobs:
                 all.add(a.optJSONObject(i));
                 if (a.optJSONObject(i).optBoolean("done")) done++;
               }
-              summary.setText(all.isEmpty() ? "Empieza añadiendo tu primera tarea" : done + " de " + all.size() + " tareas completadas");
+              summary.setText(all.isEmpty() ? L.t(this, "Empieza añadiendo tu primera tarea") : String.format(L.t(this, L.t(this, "%d de %d tareas completadas")), done, all.size()));
               bar.setMax(Math.max(1, all.size()));
               bar.setProgress(done);
               all.sort((x, y) -> {
@@ -370,13 +444,13 @@ jobs:
                   int group = ok ? 3 : time == 0 ? 2 : time <= end ? 0 : 1;
                   boolean visible = tab == 0 ? (group == 0 || group == 2) : tab == 1 ? group == 1 : tab == 2 ? !ok : ok;
                   if (group != g || !visible || !(t.optString("title") + " " + t.optString("note")).toLowerCase().contains(query)) continue;
-                  if (!header) list.addView(text(names[g], 14, soft, true), margins(-1, -2, 4, 14, 0, 6));
+                  if (!header) list.addView(text(L.t(this, names[g]), 14, soft, true), margins(-1, -2, 4, 14, 0, 6));
                   header = true;
                   row(t);
                 }
               }
               if (list.getChildCount() == 0) {
-                TextView empty = text(query.isEmpty() ? "Todo en orden\nNo hay tareas en esta vista" : "No hay resultados", 16, soft, false);
+                TextView empty = text(query.isEmpty() ? L.t(this, "Todo en orden\nNo hay tareas en esta vista") : L.t(this, "No hay resultados"), 16, soft, false);
                 empty.setGravity(Gravity.CENTER);
                 list.addView(empty, margins(-1, -2, 0, 48, 0, 0));
               }
@@ -394,7 +468,7 @@ jobs:
               GradientDrawable ring = shape(done ? brand : card, 14);
               ring.setStroke(dp(2), done ? brand : prioColor(t.optInt("prio")));
               check.setBackground(ring);
-              check.setContentDescription(done ? "Marcar pendiente" : "Completar");
+              check.setContentDescription(done ? L.t(this, "Marcar pendiente") : L.t(this, "Completar"));
               check.setOnClickListener(v -> {
                 Reminder.setDone(this, id, !done);
                 draw();
@@ -417,7 +491,7 @@ jobs:
               pencil.setColorFilter(brand);
               pencil.setScaleType(ImageView.ScaleType.CENTER);
               pencil.setBackground(shape(bg, 12));
-              pencil.setContentDescription("Editar tarea");
+              pencil.setContentDescription(L.t(this, "Editar tarea"));
               pencil.setOnClickListener(v -> edit(t));
               row.addView(pencil, margins(dp(1) * 44, dp(1) * 44, 10, 0, 0, 0));
               ImageView trash = new ImageView(this);
@@ -425,10 +499,10 @@ jobs:
               trash.setColorFilter(prioColor(3));
               trash.setScaleType(ImageView.ScaleType.CENTER);
               trash.setBackground(shape(bg, 12));
-              trash.setContentDescription("Eliminar tarea");
-              trash.setOnClickListener(v -> new AlertDialog.Builder(this).setMessage("¿Eliminar esta tarea?")
-                .setNegativeButton("Cancelar", null)
-                .setPositiveButton("Eliminar", (x, w) -> { Reminder.remove(this, id); draw(); }).show());
+              trash.setContentDescription(L.t(this, "Eliminar tarea"));
+              trash.setOnClickListener(v -> new AlertDialog.Builder(this).setMessage(L.t(this, "¿Eliminar esta tarea?"))
+                .setNegativeButton(L.t(this, "Cancelar"), null)
+                .setPositiveButton(L.t(this, "Eliminar"), (x, w) -> { Reminder.remove(this, id); draw(); }).show());
               row.addView(trash, margins(dp(1) * 44, dp(1) * 44, 8, 0, 0, 0));
               list.addView(row, margins(-1, -2, 0, 0, 0, 8));
             }
@@ -441,17 +515,17 @@ jobs:
               LinearLayout box = column();
               box.setPadding(dp(20), dp(20), dp(20), dp(20));
               box.setBackground(shape(card, 24));
-              box.addView(text(old == null ? "Nueva tarea" : "Editar tarea", 20, ink, true));
+              box.addView(text(old == null ? L.t(this, "Nueva tarea") : L.t(this, "Editar tarea"), 20, ink, true));
               EditText title = new EditText(this), note = new EditText(this);
-              title.setHint("¿Qué tienes que hacer?"); title.setText(src.optString("title"));
-              note.setHint("Notas (opcional)"); note.setText(src.optString("note"));
+              title.setHint(L.t(this, "¿Qué tienes que hacer?")); title.setText(src.optString("title"));
+              note.setHint(L.t(this, "Notas (opcional)")); note.setText(src.optString("note"));
               title.setTextColor(ink); note.setTextColor(ink);
               title.setHintTextColor(soft); note.setHintTextColor(soft);
               Spinner prio = new Spinner(this);
-              prio.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, PRIOS));
+              prio.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, Arrays.stream(PRIOS).map(x -> L.t(this, x)).toArray(String[]::new)));
               prio.setSelection(src.optInt("prio"));
               Button date = new Button(this);
-              date.setText(time[0] > 0 ? when(time[0]) : "Añadir recordatorio");
+              date.setText(time[0] > 0 ? when(time[0]) : L.t(this, "Añadir recordatorio"));
               date.setOnClickListener(v -> {
                 Calendar c = Calendar.getInstance();
                 if (time[0] > 0) c.setTimeInMillis(time[0]);
@@ -462,29 +536,29 @@ jobs:
                 }, c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), true).show(),
                   c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH)).show();
               });
-              date.setOnLongClickListener(v -> { time[0] = 0; date.setText("Añadir recordatorio"); return true; });
+              date.setOnLongClickListener(v -> { time[0] = 0; date.setText(L.t(this, "Añadir recordatorio")); return true; });
               box.addView(title); box.addView(note); box.addView(prio); box.addView(date);
-              box.addView(text("Mantén pulsado el recordatorio para quitarlo", 12, soft, false));
+              box.addView(text(L.t(this, "Mantén pulsado el recordatorio para quitarlo"), 12, soft, false));
               Button save = new Button(this);
-              save.setText("Guardar tarea");
+              save.setText(L.t(this, "Guardar tarea"));
               save.setTextColor(Color.WHITE);
               save.setBackground(shape(brand, 14));
               box.addView(save, margins(-1, -2, 0, 14, 0, 0));
               if (old != null) {
                 Button del = new Button(this, null, android.R.attr.borderlessButtonStyle);
-                del.setText("Eliminar tarea");
+                del.setText(L.t(this, "Eliminar tarea"));
                 del.setTextColor(prioColor(3));
-                del.setOnClickListener(v -> new AlertDialog.Builder(this).setMessage("¿Eliminar esta tarea?")
-                  .setNegativeButton("Cancelar", null)
-                  .setPositiveButton("Eliminar", (x, w) -> { Reminder.remove(this, old.optInt("id")); d.dismiss(); draw(); }).show());
+                del.setOnClickListener(v -> new AlertDialog.Builder(this).setMessage(L.t(this, "¿Eliminar esta tarea?"))
+                  .setNegativeButton(L.t(this, "Cancelar"), null)
+                  .setPositiveButton(L.t(this, "Eliminar"), (x, w) -> { Reminder.remove(this, old.optInt("id")); d.dismiss(); draw(); }).show());
                 box.addView(del);
               }
               save.setOnClickListener(v -> {
                 String name = title.getText().toString().trim();
                 boolean changed = time[0] != src.optLong("time");
-                if (name.isEmpty()) { title.setError("Escribe un nombre"); return; }
+                if (name.isEmpty()) { title.setError(L.t(this, "Escribe un nombre")); return; }
                 if (changed && time[0] > 0 && time[0] <= System.currentTimeMillis()) {
-                  Toast.makeText(this, "Esa hora ya pasó", Toast.LENGTH_SHORT).show();
+                  Toast.makeText(this, L.t(this, "Esa hora ya pasó"), Toast.LENGTH_SHORT).show();
                   return;
                 }
                 JSONArray a = Reminder.load(this);
