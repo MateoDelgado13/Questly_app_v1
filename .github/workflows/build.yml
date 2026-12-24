@@ -38,7 +38,7 @@ jobs:
           android {
             namespace 'com.questly.app'
             compileSdk 34
-            defaultConfig { applicationId 'com.questly.app'; minSdk 26; targetSdk 34; versionCode 9; versionName '2.7' }
+            defaultConfig { applicationId 'com.questly.app'; minSdk 26; targetSdk 34; versionCode 10; versionName '2.8' }
             signingConfigs { debug { storeFile rootProject.file('questly.keystore'); storePassword 'android'; keyAlias 'androiddebugkey'; keyPassword 'android' } }
             compileOptions { encoding 'UTF-8' }
           }
@@ -100,7 +100,6 @@ jobs:
               "Hoy|Today|Hoje|Aujourd’hui|Heute|Oggi",
               "Próximas|Upcoming|Próximas|À venir|Demnächst|In arrivo",
               "Todas|All|Todas|Toutes|Alle|Tutte",
-              "Hechas|Done|Feitas|Faites|Erledigt|Fatte",
               "Sin prioridad|No priority|Sem prioridade|Sans priorité|Keine Priorität|Nessuna priorità",
               "Baja|Low|Baixa|Basse|Niedrig|Bassa",
               "Media|Medium|Média|Moyenne|Mittel|Media",
@@ -264,7 +263,7 @@ jobs:
           import java.util.*;
 
           public class MainActivity extends Activity {
-            static final String[] TABS = {"Hoy", "Próximas", "Todas", "Hechas"};
+            static final String[] TABS = {"Hoy", "Próximas", "Todas", "Completadas"};
             static final String[] PRIOS = {"Sin prioridad", "Baja", "Media", "Alta"};
             int tab = 0, bg, card, ink, soft;
             final int brand = Color.rgb(79, 70, 229);
@@ -411,12 +410,13 @@ jobs:
               tabs.removeAllViews();
               for (int i = 0; i < TABS.length; i++) {
                 final int n = i;
-                TextView chip = text(L.t(this, TABS[i]), 14, i == tab ? Color.WHITE : soft, true);
+                TextView chip = text(L.t(this, TABS[i]), 13, i == tab ? Color.WHITE : soft, true);
                 chip.setGravity(Gravity.CENTER);
                 chip.setPadding(0, dp(9), 0, dp(9));
                 chip.setBackground(shape(i == tab ? brand : bg, 20));
                 chip.setOnClickListener(v -> { tab = n; draw(); });
-                tabs.addView(chip, new LinearLayout.LayoutParams(0, -2, 1));
+                chip.setSingleLine();
+              tabs.addView(chip, new LinearLayout.LayoutParams(-2, -2, 1));
               }
               JSONArray a = Reminder.load(this);
               List<JSONObject> all = new ArrayList<>();
