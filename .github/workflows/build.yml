@@ -38,7 +38,7 @@ jobs:
           android {
             namespace 'com.questly.app'
             compileSdk 34
-            defaultConfig { applicationId 'com.questly.app'; minSdk 26; targetSdk 34; versionCode 7; versionName '2.5' }
+            defaultConfig { applicationId 'com.questly.app'; minSdk 26; targetSdk 34; versionCode 8; versionName '2.6' }
             signingConfigs { debug { storeFile rootProject.file('questly.keystore'); storePassword 'android'; keyAlias 'androiddebugkey'; keyPassword 'android' } }
             compileOptions { encoding 'UTF-8' }
           }
@@ -360,19 +360,19 @@ jobs:
                 return p != q ? Long.compare(p, q) : y.optInt("prio") - x.optInt("prio");
               });
               list.removeAllViews();
-              long now = System.currentTimeMillis(), end = endOfToday();
-              String[] names = {"Vencidas", "Hoy", "Próximas", "Sin fecha", "Completadas"};
+              long end = endOfToday();
+              String[] names = {"Hoy", "Próximas", "Sin fecha", "Completadas"};
               for (int g = 0; g < names.length; g++) {
                 boolean header = false;
                 for (JSONObject t : all) {
                   long time = t.optLong("time");
                   boolean ok = t.optBoolean("done");
-                  int group = ok ? 4 : time == 0 ? 3 : time < now ? 0 : time <= end ? 1 : 2;
-                  boolean visible = tab == 0 ? (group < 2 || group == 3) : tab == 1 ? group == 2 : tab == 2 ? !ok : ok;
+                  int group = ok ? 3 : time == 0 ? 2 : time <= end ? 0 : 1;
+                  boolean visible = tab == 0 ? (group == 0 || group == 2) : tab == 1 ? group == 1 : tab == 2 ? !ok : ok;
                   if (group != g || !visible || !(t.optString("title") + " " + t.optString("note")).toLowerCase().contains(query)) continue;
-                  if (!header) list.addView(text(names[g], 14, g == 0 ? prioColor(3) : soft, true), margins(-1, -2, 4, 14, 0, 6));
+                  if (!header) list.addView(text(names[g], 14, soft, true), margins(-1, -2, 4, 14, 0, 6));
                   header = true;
-                  row(t, group == 0);
+                  row(t);
                 }
               }
               if (list.getChildCount() == 0) {
@@ -382,7 +382,7 @@ jobs:
               }
             }
 
-            void row(JSONObject t, boolean late) {
+            void row(JSONObject t) {
               int id = t.optInt("id");
               boolean done = t.optBoolean("done");
               LinearLayout row = new LinearLayout(this);
@@ -409,7 +409,7 @@ jobs:
                 note.setMaxLines(2);
                 info.addView(note);
               }
-              if (t.optLong("time") > 0) info.addView(text("⏰ " + when(t.optLong("time")), 12, late ? prioColor(3) : brand, false));
+              if (t.optLong("time") > 0) info.addView(text("⏰ " + when(t.optLong("time")), 12, brand, false));
               row.addView(info, new LinearLayout.LayoutParams(0, -2, 1));
               row.setOnClickListener(v -> edit(t));
               ImageView pencil = new ImageView(this);
